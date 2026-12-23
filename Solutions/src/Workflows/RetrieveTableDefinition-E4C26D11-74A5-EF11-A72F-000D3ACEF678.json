@@ -1,0 +1,176 @@
+{
+  "properties": {
+    "connectionReferences": {},
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "SchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "テーブルのスキーマ名または論理名。例: ya_Customer",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "boolean": {
+                  "title": "IncludeSystemColumns",
+                  "type": "boolean",
+                  "x-ms-dynamically-added": true,
+                  "description": "システムの列を含める (省略可)",
+                  "x-ms-content-hint": "BOOLEAN"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "RetrieveAllTableDefinitions": {
+          "runAfter": {},
+          "type": "Workflow",
+          "inputs": {
+            "host": {
+              "workflowReferenceName": "1dae1fd2-81a5-ef11-a72f-000d3acef678"
+            },
+            "body": {
+              "text_1": "@triggerBody()?['text']",
+              "boolean": "@equals(triggerBody()?['boolean'], true)"
+            }
+          }
+        },
+        "PowerApp_または_Flow_に応答する": {
+          "runAfter": {
+            "RetrieveAllTableDefinitions": [
+              "Succeeded"
+            ]
+          },
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "csv": "@{body('RetrieveAllTableDefinitions')?['csv']}",
+              "definitions": "@{body('RetrieveAllTableDefinitions')?['definitions']}",
+              "columncount": "@body('RetrieveAllTableDefinitions')?['columncount']",
+              "message": ""
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "csv": {
+                  "title": "csv",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "definitions": {
+                  "title": "definitions",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "columncount": {
+                  "title": "columncount",
+                  "x-ms-dynamically-added": true,
+                  "type": "number"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "RetrieveAllTableDefinitions": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "失敗を応答する": {
+              "runAfter": {},
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 400,
+                "body": {
+                  "csv": "",
+                  "definitions": "[]",
+                  "columncount": 0,
+                  "message": "@{coalesce(outputs('RetrieveAllTableDefinitions')?['body']?['message'], 'テーブルの定義を取得できませんでした。')}"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "csv": {
+                      "title": "csv",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "definitions": {
+                      "title": "definitions",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "columncount": {
+                      "title": "columncount",
+                      "x-ms-dynamically-added": true,
+                      "type": "number"
+                    },
+                    "message": {
+                      "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "失敗を応答する": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "@{coalesce(outputs('RetrieveAllTableDefinitions')?['body']?['message'], 'テーブルの定義を取得できませんでした。')}"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {}
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

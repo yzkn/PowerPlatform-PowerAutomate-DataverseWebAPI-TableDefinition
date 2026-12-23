@@ -1,0 +1,793 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_shareddataverse_tabledefinitions"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedoffice365_tabledefinitions"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)": {
+          "defaultValue": "なし",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_tabledefinitions_adminmail",
+            "description": "テーブル定義のフローが失敗したときの通知の宛先。「なし」にすると通知しない"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "Prefix",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "テーブルの論理名の接頭辞。例: ya_",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "LogicalName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "1 つのテーブルを調べるときの論理名 (省略可)。例: ya_customer。指定すると Prefix は使わない",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "boolean": {
+                  "title": "IncludeSystemColumns",
+                  "type": "boolean",
+                  "x-ms-dynamically-added": true,
+                  "description": "システムの列を含める (省略可)",
+                  "x-ms-content-hint": "BOOLEAN"
+                }
+              },
+              "required": []
+            }
+          }
+        }
+      },
+      "actions": {
+        "変数Tablesを初期化する": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Tables",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "定義書を作る": {
+          "runAfter": {
+            "変数Tablesを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "テーブルの定義の名前": {
+              "runAfter": {},
+              "type": "Compose",
+              "inputs": "EntityDefinitions",
+              "description": "「行を一覧にする」に直接書くと保存できないため、ここで指定する"
+            },
+            "型の名前": {
+              "runAfter": {},
+              "type": "Compose",
+              "inputs": {
+                "StringType": "1 行テキスト",
+                "MemoType": "複数行テキスト",
+                "IntegerType": "整数",
+                "BigIntType": "大きい整数",
+                "DecimalType": "10 進数",
+                "DoubleType": "浮動小数点数",
+                "MoneyType": "通貨",
+                "DateTimeType": "日付と時刻",
+                "BooleanType": "はい/いいえ",
+                "PicklistType": "選択肢",
+                "MultiSelectPicklistType": "選択肢 (複数)",
+                "StateType": "状態",
+                "StatusType": "ステータスの理由",
+                "LookupType": "参照",
+                "CustomerType": "顧客",
+                "OwnerType": "所有者",
+                "UniqueidentifierType": "一意識別子",
+                "ImageType": "画像",
+                "FileType": "ファイル",
+                "EntityNameType": "テーブル名",
+                "ManagedPropertyType": "マネージドプロパティ",
+                "VirtualType": "仮想",
+                "PartyListType": "関係者の一覧"
+              }
+            },
+            "必須の名前": {
+              "runAfter": {},
+              "type": "Compose",
+              "inputs": {
+                "None": "任意",
+                "Recommended": "推奨",
+                "ApplicationRequired": "必須",
+                "SystemRequired": "システム必須"
+              }
+            },
+            "入力の確認": {
+              "runAfter": {},
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(empty(trim(coalesce(triggerBody()?['text'], ''))), empty(trim(coalesce(triggerBody()?['text_1'], ''))))",
+                  true
+                ]
+              },
+              "actions": {
+                "入力なしを応答する": {
+                  "runAfter": {},
+                  "type": "Response",
+                  "kind": "PowerApp",
+                  "inputs": {
+                    "statusCode": 400,
+                    "body": {
+                      "csv": "",
+                      "definitions": "[]",
+                      "tablecount": 0,
+                      "columncount": 0,
+                      "message": "Prefix か LogicalName のどちらかを指定してください。"
+                    },
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "csv": {
+                          "title": "csv",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        },
+                        "definitions": {
+                          "title": "definitions",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        },
+                        "tablecount": {
+                          "title": "tablecount",
+                          "x-ms-dynamically-added": true,
+                          "type": "number"
+                        },
+                        "columncount": {
+                          "title": "columncount",
+                          "x-ms-dynamically-added": true,
+                          "type": "number"
+                        },
+                        "message": {
+                          "title": "message",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "入力なしの通知先の確認": {
+                  "runAfter": {
+                    "入力なしを応答する": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  },
+                  "type": "If",
+                  "expression": {
+                    "contains": [
+                      "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                      "@@"
+                    ]
+                  },
+                  "actions": {
+                    "入力なしを管理者に通知する": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                          "emailMessage/Subject": "[RetrieveAllTableDefinitions] フローが失敗しました",
+                          "emailMessage/Body": "<p>フロー「RetrieveAllTableDefinitions」の実行に失敗しました。</p><p>Prefix か LogicalName のどちらかを指定してください。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                        },
+                        "authentication": {
+                          "type": "Raw",
+                          "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                },
+                "入力なしで終了する": {
+                  "runAfter": {
+                    "入力なしの通知先の確認": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "message": "Prefix か LogicalName のどちらかを指定してください。"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "テーブルを取得する": {
+              "runAfter": {
+                "入力の確認": [
+                  "Succeeded"
+                ],
+                "テーブルの定義の名前": [
+                  "Succeeded"
+                ],
+                "型の名前": [
+                  "Succeeded"
+                ],
+                "必須の名前": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "@outputs('テーブルの定義の名前')",
+                  "$select": "LogicalName"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "対象のテーブル": {
+              "runAfter": {
+                "テーブルを取得する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "description": "論理名の指定があれば一致するテーブル、なければ接頭辞で始まるテーブル",
+              "inputs": {
+                "from": "@outputs('テーブルを取得する')?['body/value']",
+                "where": "@if(empty(trim(coalesce(triggerBody()?['text_1'], ''))), startsWith(item()?['LogicalName'], toLower(trim(coalesce(triggerBody()?['text'], '')))), equals(item()?['LogicalName'], toLower(trim(coalesce(triggerBody()?['text_1'], '')))))"
+              }
+            },
+            "テーブルがないとき": {
+              "runAfter": {
+                "対象のテーブル": [
+                  "Succeeded"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@length(body('対象のテーブル'))",
+                  0
+                ]
+              },
+              "actions": {
+                "テーブルなしを応答する": {
+                  "runAfter": {},
+                  "type": "Response",
+                  "kind": "PowerApp",
+                  "inputs": {
+                    "statusCode": 400,
+                    "body": {
+                      "csv": "",
+                      "definitions": "[]",
+                      "tablecount": 0,
+                      "columncount": 0,
+                      "message": "対象のテーブルが見つかりません。論理名または接頭辞を確認してください。"
+                    },
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "csv": {
+                          "title": "csv",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        },
+                        "definitions": {
+                          "title": "definitions",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        },
+                        "tablecount": {
+                          "title": "tablecount",
+                          "x-ms-dynamically-added": true,
+                          "type": "number"
+                        },
+                        "columncount": {
+                          "title": "columncount",
+                          "x-ms-dynamically-added": true,
+                          "type": "number"
+                        },
+                        "message": {
+                          "title": "message",
+                          "x-ms-dynamically-added": true,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "テーブルなしの通知先の確認": {
+                  "runAfter": {
+                    "テーブルなしを応答する": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  },
+                  "type": "If",
+                  "expression": {
+                    "contains": [
+                      "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                      "@@"
+                    ]
+                  },
+                  "actions": {
+                    "テーブルなしを管理者に通知する": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                          "emailMessage/Subject": "[RetrieveAllTableDefinitions] フローが失敗しました",
+                          "emailMessage/Body": "<p>フロー「RetrieveAllTableDefinitions」の実行に失敗しました。</p><p>対象のテーブルが見つかりません。論理名または接頭辞を確認してください。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                        },
+                        "authentication": {
+                          "type": "Raw",
+                          "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                },
+                "テーブルなしで終了する": {
+                  "runAfter": {
+                    "テーブルなしの通知先の確認": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "message": "対象のテーブルが見つかりません。論理名または接頭辞を確認してください。"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "テーブルごとに列を調べる": {
+              "runAfter": {
+                "テーブルがないとき": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "foreach": "@body('対象のテーブル')",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 10
+                }
+              },
+              "actions": {
+                "列の定義を取得する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "@outputs('テーブルの定義の名前')",
+                      "$select": "LogicalName,SchemaName,DisplayName,Description,PrimaryIdAttribute,PrimaryNameAttribute",
+                      "$filter": "LogicalName eq '@{item()?['LogicalName']}'",
+                      "$expand": "Attributes"
+                    },
+                    "authentication": {
+                      "type": "Raw",
+                      "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                    }
+                  }
+                },
+                "選択肢を取得する": {
+                  "runAfter": {
+                    "列の定義を取得する": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "stringmaps",
+                      "$select": "attributename,attributevalue,value",
+                      "$filter": "objecttypecode eq '@{item()?['LogicalName']}' and langid eq @{coalesce(first(outputs('列の定義を取得する')?['body/value'])?['DisplayName']?['UserLocalizedLabel']?['LanguageCode'], 1041)}",
+                      "$orderby": "attributename,displayorder"
+                    },
+                    "authentication": {
+                      "type": "Raw",
+                      "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                    }
+                  }
+                },
+                "選択肢を整える": {
+                  "runAfter": {
+                    "選択肢を取得する": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('選択肢を取得する')?['body/value']",
+                    "select": {
+                      "a": "@item()?['attributename']",
+                      "t": "@concat(item()?['attributevalue'], ':', item()?['value'])"
+                    }
+                  }
+                },
+                "選択肢の_XML": {
+                  "runAfter": {
+                    "選択肢を整える": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": {
+                    "root": {
+                      "r": "@body('選択肢を整える')"
+                    }
+                  },
+                  "description": "次の「列を整える」で、列ごとの選択肢を xpath で取り出す"
+                },
+                "対象の列": {
+                  "runAfter": {
+                    "選択肢の_XML": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "description": "表示名などを入れるための補助の列を除く。システムの列は、指定したときだけ残す",
+                  "inputs": {
+                    "from": "@first(outputs('列の定義を取得する')?['body/value'])?['Attributes']",
+                    "where": "@and(empty(item()?['AttributeOf']), or(equals(triggerBody()?['boolean'], true), item()?['IsCustomAttribute'], equals(item()?['LogicalName'], first(outputs('列の定義を取得する')?['body/value'])?['PrimaryIdAttribute']), equals(item()?['LogicalName'], first(outputs('列の定義を取得する')?['body/value'])?['PrimaryNameAttribute'])))"
+                  }
+                },
+                "列を整える": {
+                  "runAfter": {
+                    "対象の列": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('対象の列')",
+                    "select": {
+                      "テーブル表示名": "@coalesce(first(outputs('列の定義を取得する')?['body/value'])?['DisplayName']?['UserLocalizedLabel']?['Label'], '')",
+                      "テーブル論理名": "@first(outputs('列の定義を取得する')?['body/value'])?['LogicalName']",
+                      "列の表示名": "@coalesce(item()?['DisplayName']?['UserLocalizedLabel']?['Label'], '')",
+                      "列の論理名": "@item()?['LogicalName']",
+                      "スキーマ名": "@item()?['SchemaName']",
+                      "型": "@coalesce(outputs('型の名前')?[coalesce(item()?['AttributeTypeName']?['Value'], '-')], item()?['AttributeTypeName']?['Value'], item()?['AttributeType'])",
+                      "必須": "@coalesce(outputs('必須の名前')?[coalesce(item()?['RequiredLevel']?['Value'], '-')], '')",
+                      "キー": "@if(equals(item()?['LogicalName'], first(outputs('列の定義を取得する')?['body/value'])?['PrimaryIdAttribute']), '主キー', if(equals(item()?['LogicalName'], first(outputs('列の定義を取得する')?['body/value'])?['PrimaryNameAttribute']), 'プライマリ列', ''))",
+                      "最大の長さ": "@string(coalesce(item()?['MaxLength'], ''))",
+                      "最小値": "@string(coalesce(item()?['MinValue'], ''))",
+                      "最大値": "@string(coalesce(item()?['MaxValue'], ''))",
+                      "小数点以下の桁数": "@string(coalesce(item()?['Precision'], ''))",
+                      "書式": "@replace(string(coalesce(item()?['FormatName']?['Value'], item()?['Format'], '')), 'None', '')",
+                      "参照先": "@join(coalesce(item()?['Targets'], json('[]')), ' / ')",
+                      "選択肢": "@join(xpath(xml(outputs('選択肢の_XML')), concat('//r[a=\"', item()?['LogicalName'], '\"]/t/text()')), ' / ')",
+                      "カスタム": "@if(item()?['IsCustomAttribute'], 'はい', 'いいえ')",
+                      "説明": "@coalesce(item()?['Description']?['UserLocalizedLabel']?['Label'], '')"
+                    }
+                  }
+                },
+                "テーブルの列を追加する": {
+                  "runAfter": {
+                    "列を整える": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "Tables",
+                    "value": {
+                      "name": "@item()?['LogicalName']",
+                      "columns": "@body('列を整える')"
+                    }
+                  }
+                }
+              }
+            },
+            "テーブルの順に並べる": {
+              "runAfter": {
+                "テーブルごとに列を調べる": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "description": "並列で調べた結果を論理名の順に並べ、角かっこを外した JSON にする",
+              "inputs": {
+                "from": "@sort(variables('Tables'), 'name')",
+                "select": "@substring(string(item()?['columns']), 1, sub(length(string(item()?['columns'])), 2))"
+              }
+            },
+            "空のテーブルを除く": {
+              "runAfter": {
+                "テーブルの順に並べる": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('テーブルの順に並べる')",
+                "where": "@not(empty(item()))"
+              }
+            },
+            "定義書": {
+              "runAfter": {
+                "空のテーブルを除く": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@json(concat('[', join(body('空のテーブルを除く'), ','), ']'))"
+            },
+            "CSV_テーブルの作成": {
+              "runAfter": {
+                "定義書": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Table",
+              "inputs": {
+                "from": "@outputs('定義書')",
+                "format": "CSV"
+              }
+            }
+          }
+        },
+        "PowerApp_または_Flow_に応答する": {
+          "runAfter": {
+            "定義書を作る": [
+              "Succeeded"
+            ]
+          },
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "csv": "@{body('CSV_テーブルの作成')}",
+              "definitions": "@{string(outputs('定義書'))}",
+              "tablecount": "@length(body('対象のテーブル'))",
+              "columncount": "@length(outputs('定義書'))",
+              "message": ""
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "csv": {
+                  "title": "csv",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "definitions": {
+                  "title": "definitions",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                },
+                "tablecount": {
+                  "title": "tablecount",
+                  "x-ms-dynamically-added": true,
+                  "type": "number"
+                },
+                "columncount": {
+                  "title": "columncount",
+                  "x-ms-dynamically-added": true,
+                  "type": "number"
+                },
+                "message": {
+                  "title": "message",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "定義書を作る": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "失敗を応答する": {
+              "runAfter": {},
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 400,
+                "body": {
+                  "csv": "",
+                  "definitions": "[]",
+                  "tablecount": 0,
+                  "columncount": 0,
+                  "message": "テーブルの定義を取得できませんでした。接続を確認してください。"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "csv": {
+                      "title": "csv",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "definitions": {
+                      "title": "definitions",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "tablecount": {
+                      "title": "tablecount",
+                      "x-ms-dynamically-added": true,
+                      "type": "number"
+                    },
+                    "columncount": {
+                      "title": "columncount",
+                      "x-ms-dynamically-added": true,
+                      "type": "number"
+                    },
+                    "message": {
+                      "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "失敗の通知先の確認": {
+              "runAfter": {
+                "失敗を応答する": [
+                  "Succeeded",
+                  "Failed"
+                ]
+              },
+              "type": "If",
+              "expression": {
+                "contains": [
+                  "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                  "@@"
+                ]
+              },
+              "actions": {
+                "失敗を管理者に通知する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('TableDefinitions 管理者のメール (ya_tabledefinitions_adminmail)')",
+                      "emailMessage/Subject": "[RetrieveAllTableDefinitions] フローが失敗しました",
+                      "emailMessage/Body": "<p>フロー「RetrieveAllTableDefinitions」の実行に失敗しました。</p><p>テーブルの定義を取得できませんでした。接続を確認してください。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                    },
+                    "authentication": {
+                      "type": "Raw",
+                      "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "失敗の通知先の確認": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "テーブルの定義を取得できませんでした。接続を確認してください。"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {}
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}
